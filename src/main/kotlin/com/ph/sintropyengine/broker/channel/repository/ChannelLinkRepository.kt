@@ -46,19 +46,19 @@ class ChannelLinkRepository(
         context
             .selectFrom(CHANNEL_LINKS)
             .where(CHANNEL_LINKS.CHANNEL_LINK_ID.eq(channelLinkId))
-            .fetchOneInto(ChannelLink::class.java)
+            .fetchOne(::toChannelLink)
 
     fun findBySourceChannelId(sourceChannelId: UUID): List<ChannelLink> =
         context
             .selectFrom(CHANNEL_LINKS)
             .where(CHANNEL_LINKS.SOURCE_CHANNEL_ID.eq(sourceChannelId))
-            .fetchInto(ChannelLink::class.java)
+            .fetch(::toChannelLink)
 
     fun findByTargetChannelId(targetChannelId: UUID): List<ChannelLink> =
         context
             .selectFrom(CHANNEL_LINKS)
             .where(CHANNEL_LINKS.TARGET_CHANNEL_ID.eq(targetChannelId))
-            .fetchInto(ChannelLink::class.java)
+            .fetch(::toChannelLink)
 
     fun delete(channelLinkId: UUID) {
         context
@@ -82,9 +82,21 @@ class ChannelLinkRepository(
     fun findAll(): List<ChannelLink> =
         context
             .selectFrom(CHANNEL_LINKS)
-            .fetchInto(ChannelLink::class.java)
+            .fetch(::toChannelLink)
 
     fun deleteAll() {
         context.deleteFrom(CHANNEL_LINKS).execute()
     }
+
+    private fun toChannelLink(record: org.jooq.Record): ChannelLink =
+        ChannelLink(
+            channelLinkId = record.get(CHANNEL_LINKS.CHANNEL_LINK_ID),
+            sourceChannelId = record.get(CHANNEL_LINKS.SOURCE_CHANNEL_ID)!!,
+            targetChannelId = record.get(CHANNEL_LINKS.TARGET_CHANNEL_ID)!!,
+            sourceRoutingKey = record.get(CHANNEL_LINKS.SOURCE_ROUTING_KEY)!!,
+            targetRoutingKey = record.get(CHANNEL_LINKS.TARGET_ROUTING_KEY)!!,
+            createdAt = record.get(CHANNEL_LINKS.CREATED_AT),
+            updatedAt = record.get(CHANNEL_LINKS.UPDATED_AT),
+            enabled = record.get(CHANNEL_LINKS.ENABLED)!!,
+        )
 }

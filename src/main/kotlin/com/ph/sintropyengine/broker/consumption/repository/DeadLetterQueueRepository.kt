@@ -6,6 +6,8 @@ import com.ph.sintropyengine.jooq.generated.Tables.DEAD_LETTER_QUEUE
 import jakarta.enterprise.context.ApplicationScoped
 import org.jooq.DSLContext
 import org.jooq.JSONB
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
 import java.util.UUID
 
 @ApplicationScoped
@@ -16,14 +18,14 @@ class DeadLetterQueueRepository(
         context
             .selectFrom(DEAD_LETTER_QUEUE)
             .where(DEAD_LETTER_QUEUE.DLQ_ENTRY_ID.eq(dlqEntryId))
-            .fetchOneInto(DeadLetterMessage::class.java)
+            .fetchOne(::toDeadLetterMessage)
 
     fun findByMessageId(messageId: UUID): DeadLetterMessage? =
         context
             .selectFrom(DEAD_LETTER_QUEUE)
             .where(DEAD_LETTER_QUEUE.MESSAGE_ID.eq(messageId))
             .orderBy(DEAD_LETTER_QUEUE.FAILED_AT.desc())
-            .fetchOneInto(DeadLetterMessage::class.java)
+            .fetchOne(::toDeadLetterMessage)
 
     fun findByChannelIdAndRoutingKey(
         channelId: UUID,
@@ -38,7 +40,7 @@ class DeadLetterQueueRepository(
             .orderBy(DEAD_LETTER_QUEUE.FAILED_AT.desc())
             .limit(pageSize)
             .offset(page * pageSize)
-            .fetchInto(DeadLetterMessage::class.java)
+            .fetch(::toDeadLetterMessage)
 
     fun findAllByChannelIdAndRoutingKey(
         channelId: UUID,
@@ -49,7 +51,7 @@ class DeadLetterQueueRepository(
             .where(DEAD_LETTER_QUEUE.CHANNEL_ID.eq(channelId))
             .and(DEAD_LETTER_QUEUE.ROUTING_KEY.eq(routingKey))
             .orderBy(DEAD_LETTER_QUEUE.TIMESTAMP)
-            .fetchInto(DeadLetterMessage::class.java)
+            .fetch(::toDeadLetterMessage)
 
     fun delete(dlqEntryId: UUID) {
         context
@@ -79,7 +81,7 @@ class DeadLetterQueueRepository(
     fun findAll(): List<DeadLetterMessage> =
         context
             .selectFrom(DEAD_LETTER_QUEUE)
-            .fetchInto(DeadLetterMessage::class.java)
+            .fetch(::toDeadLetterMessage)
 
     fun deleteAll() {
         context.deleteFrom(DEAD_LETTER_QUEUE).execute()
@@ -109,6 +111,25 @@ class DeadLetterQueueRepository(
                 message.originMessageId,
                 0,
             ).returning()
-            .fetchOneInto(DeadLetterMessage::class.java)
+            .fetchOne(::toDeadLetterMessage)
             ?: throw IllegalStateException("Failed to save message to DLQ")
+
+    private fun toDeadLetterMessage(record: org.jooq.Record): DeadLetterMessage =
+        DeadLetterMessage(
+            dlqEntryId = record.get(DEAD_LETTER_QUEUE.DLQ_ENTRY_ID)!!,
+            messageId = record.get(DEAD_LETTER_QUEUE.MESSAGE_ID)!!,
+            timestamp = record.get(DEAD_LETTER_QUEUE.TIMESTAMP)!!.utc()!!,
+            channelId = record.get(DEAD_LETTER_QUEUE.CHANNEL_ID)!!,
+            producerId = record.get(DEAD_LETTER_QUEUE.PRODUCER_ID)!!,
+            routingKey = record.get(DEAD_LETTER_QUEUE.ROUTING_KEY)!!,
+            message = record.get(DEAD_LETTER_QUEUE.MESSAGE)!!,
+            headers = record.get(DEAD_LETTER_QUEUE.HEADERS)!!,
+            originMessageId = record.get(DEAD_LETTER_QUEUE.ORIGIN_MESSAGE_ID),
+            deliveredTimes = record.get(DEAD_LETTER_QUEUE.DELIVERED_TIMES)!!,
+            failedAt = record.get(DEAD_LETTER_QUEUE.FAILED_AT)!!.utc()!!,
+            createdAt = record.get(DEAD_LETTER_QUEUE.CREATED_AT).utc(),
+            updatedAt = record.get(DEAD_LETTER_QUEUE.UPDATED_AT).utc(),
+        )
+
+    private fun OffsetDateTime?.utc(): OffsetDateTime? = this?.withOffsetSameInstant(ZoneOffset.UTC)
 }

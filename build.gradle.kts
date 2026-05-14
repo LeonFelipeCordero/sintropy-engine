@@ -16,6 +16,7 @@ val quarkusPlatformArtifactId: String by project
 val quarkusPlatformVersion: String by project
 
 val coroutinesVersion = "1.10.2"
+val testcontainersVersion = "2.0.5"
 dependencies {
     implementation(enforcedPlatform("$quarkusPlatformGroupId:$quarkusPlatformArtifactId:$quarkusPlatformVersion"))
     implementation("io.quarkus:quarkus-config-yaml")
@@ -32,13 +33,13 @@ dependencies {
     implementation("io.quarkus:quarkus-smallrye-openapi")
     implementation("io.quarkus:quarkus-scheduler")
 
-    implementation("io.smallrye.reactive:mutiny-kotlin:3.0.1")
+    implementation("io.smallrye.reactive:mutiny-kotlin:3.2.0")
 
     implementation("io.quarkus:quarkus-jdbc-postgresql")
     implementation("io.quarkus:quarkus-flyway")
-    implementation("org.flywaydb:flyway-database-postgresql:11.15.0")
-    implementation("org.postgresql:postgresql:42.7.3")
-    jooqCodegen("org.postgresql:postgresql:42.7.3")
+    implementation("org.flywaydb:flyway-database-postgresql:12.6.1")
+    implementation("org.postgresql:postgresql:42.7.11")
+    jooqCodegen("org.postgresql:postgresql:42.7.11")
     implementation("io.quarkiverse.jooq:quarkus-jooq:2.1.0")
 
     implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.20.0")
@@ -48,13 +49,13 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:$coroutinesVersion")
 
     testImplementation("io.mockk:mockk:1.14.6")
-    testImplementation("org.testcontainers:testcontainers:2.0.3")
-    testImplementation("org.testcontainers:postgresql:2.0.3")
-    testImplementation("org.testcontainers:junit-jupiter:2.0.3")
+    testImplementation("org.testcontainers:testcontainers:$testcontainersVersion")
+    testImplementation("org.testcontainers:testcontainers-postgresql:$testcontainersVersion")
+    testImplementation("org.testcontainers:testcontainers-junit-jupiter:$testcontainersVersion")
     testImplementation("io.quarkus:quarkus-junit5")
     testImplementation("io.rest-assured:rest-assured")
     testImplementation("io.rest-assured:kotlin-extensions")
-    testImplementation("org.assertj:assertj-guava:3.26.3")
+    testImplementation("org.assertj:assertj-guava:3.27.7")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:$coroutinesVersion")
 }

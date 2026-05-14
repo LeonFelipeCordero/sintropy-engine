@@ -17,32 +17,32 @@ class ProducerRepository(
                 Tables.PRODUCERS.NAME,
             ).values(producer.name)
             .returning()
-            .fetchOneInto(Producer::class.java)
+            .fetchOne(::toProducer)
             ?: throw IllegalStateException("Something went wrong creating a new Producer")
 
     fun findById(id: UUID): Producer? =
         context
             .selectFrom(Tables.PRODUCERS)
             .where(Tables.PRODUCERS.PRODUCER_ID.eq(id))
-            .fetchOneInto(Producer::class.java)
+            .fetchOne(::toProducer)
 
     fun findByIds(ids: Set<UUID>): Map<UUID, Producer> =
         context
             .selectFrom(Tables.PRODUCERS)
             .where(Tables.PRODUCERS.PRODUCER_ID.`in`(ids))
-            .fetchInto(Producer::class.java)
+            .fetch(::toProducer)
             .associateBy { it.producerId!! }
 
     fun findByName(name: String): Producer? =
         context
             .selectFrom(Tables.PRODUCERS)
             .where(Tables.PRODUCERS.NAME.eq(name))
-            .fetchOneInto(Producer::class.java)
+            .fetchOne(::toProducer)
 
     fun findAll(): List<Producer> =
         context
             .selectFrom(Tables.PRODUCERS)
-            .fetchInto(Producer::class.java)
+            .fetch(::toProducer)
 
     fun delete(id: UUID) =
         context
@@ -57,4 +57,10 @@ class ProducerRepository(
             .execute()
 
     fun deleteAll() = context.deleteFrom(Tables.PRODUCERS).execute()
+
+    private fun toProducer(record: org.jooq.Record): Producer =
+        Producer(
+            producerId = record.get(Tables.PRODUCERS.PRODUCER_ID),
+            name = record.get(Tables.PRODUCERS.NAME)!!,
+        )
 }

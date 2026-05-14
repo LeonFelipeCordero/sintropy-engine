@@ -4,12 +4,14 @@ import com.ph.sintropyengine.broker.consumption.model.DeadLetterMessage
 import com.ph.sintropyengine.broker.consumption.model.Message
 import com.ph.sintropyengine.broker.consumption.model.MessageLog
 import com.ph.sintropyengine.broker.consumption.model.MessagePreStore
+import com.ph.sintropyengine.broker.consumption.model.MessageStatus
 import com.ph.sintropyengine.jooq.generated.Tables
 import com.ph.sintropyengine.jooq.generated.enums.MessageStatusType
 import jakarta.enterprise.context.ApplicationScoped
 import org.jooq.DSLContext
 import org.jooq.JSONB
 import java.time.OffsetDateTime
+import java.time.ZoneOffset
 import java.util.UUID
 
 @ApplicationScoped
@@ -36,7 +38,7 @@ class MessageRepository(
                 JSONB.jsonb(message.message),
                 JSONB.jsonb(message.headers),
             ).returning()
-            .fetchOneInto(Message::class.java)
+            .fetchOne(::toMessage)
             ?: throw IllegalStateException("Something went wrong persisting the message")
 
     fun pollFromStandardChannelByRoutingKey(
@@ -68,7 +70,7 @@ class MessageRepository(
             returning messages.*;
             ;
             """.trimIndent()
-        return context.resultQuery(query, channelId, routingKey, hash, pollingCount).fetchInto(Message::class.java)
+        return context.resultQuery(query, channelId, routingKey, hash, pollingCount).fetch(::toMessage)
     }
 
     fun pollFromFifoChannelByRoutingKey(
@@ -104,7 +106,7 @@ class MessageRepository(
             """.trimIndent()
         return context
             .resultQuery(query, channelId, routingKey, channelId, routingKey, hash, pollingCount)
-            .fetchInto(Message::class.java)
+            .fetch(::toMessage)
     }
 
     fun markAsFailed(messageId: UUID) {
@@ -123,7 +125,7 @@ class MessageRepository(
             .set(Tables.MESSAGES.UPDATED_AT, OffsetDateTime.now())
             .where(Tables.MESSAGES.MESSAGE_ID.`in`(messageIds))
             .returning()
-            .fetchInto(Message::class.java)
+            .fetch(::toMessage)
 
     fun dequeue(messageId: UUID) {
         context
@@ -137,13 +139,13 @@ class MessageRepository(
             .delete(Tables.MESSAGES)
             .where(Tables.MESSAGES.MESSAGE_ID.`in`(messageIds))
             .returning()
-            .fetchInto(Message::class.java)
+            .fetch(::toMessage)
 
     fun findByIds(messageIds: List<UUID>): List<Message> =
         context
             .selectFrom(Tables.MESSAGES)
             .where(Tables.MESSAGES.MESSAGE_ID.`in`(messageIds))
-            .fetchInto(Message::class.java)
+            .fetch(::toMessage)
 
     fun reinsertFromDlq(dlqEntry: DeadLetterMessage): Message =
         context
@@ -173,20 +175,20 @@ class MessageRepository(
                 0,
                 dlqEntry.originMessageId,
             ).returning()
-            .fetchOneInto(Message::class.java)
+            .fetchOne(::toMessage)
             ?: throw IllegalStateException("Failed to reinsert message from DLQ")
 
     fun findById(messageId: UUID): Message? =
         context
             .selectFrom(Tables.MESSAGES)
             .where(Tables.MESSAGES.MESSAGE_ID.eq(messageId))
-            .fetchOneInto(Message::class.java)
+            .fetchOne(::toMessage)
 
     fun findMessageLogById(messageId: UUID): MessageLog? =
         context
             .selectFrom(Tables.MESSAGE_LOG)
             .where(Tables.MESSAGE_LOG.MESSAGE_ID.eq(messageId))
-            .fetchOneInto(MessageLog::class.java)
+            .fetchOne(::toMessageLog)
 
     fun findMessageLogFromToByChannelIdAndRoutingKey(
         channelId: UUID,
@@ -210,7 +212,7 @@ class MessageRepository(
         return query
             .limit(pageSize)
             .offset(page * pageSize)
-            .fetchInto(MessageLog::class.java)
+            .fetch(::toMessageLog)
     }
 
     fun findAllMessagesByChannelIdAndRoutingKey(
@@ -224,11 +226,11 @@ class MessageRepository(
         .and(Tables.MESSAGE_LOG.ROUTING_KEY.eq(routingKey))
         .limit(pageSize)
         .offset(page * pageSize)
-        .fetchInto(MessageLog::class.java)
+        .fetch(::toMessageLog)
 
-    fun findAll(): List<Message> = context.selectFrom(Tables.MESSAGES).fetchInto(Message::class.java)
+    fun findAll(): List<Message> = context.selectFrom(Tables.MESSAGES).fetch(::toMessage)
 
-    fun findAllMessageLog(): List<MessageLog> = context.selectFrom(Tables.MESSAGE_LOG).fetchInto(MessageLog::class.java)
+    fun findAllMessageLog(): List<MessageLog> = context.selectFrom(Tables.MESSAGE_LOG).fetch(::toMessageLog)
 
     /**
      * Testing only
@@ -256,4 +258,36 @@ class MessageRepository(
         channelId: UUID,
         routingKey: String,
     ): Int = (channelId.toString() + routingKey).hashCode()
+
+    private fun toMessage(record: org.jooq.Record): Message =
+        Message(
+            messageId = record.get(Tables.MESSAGES.MESSAGE_ID)!!,
+            timestamp = record.get(Tables.MESSAGES.TIMESTAMP).utc(),
+            channelId = record.get(Tables.MESSAGES.CHANNEL_ID)!!,
+            producerId = record.get(Tables.MESSAGES.PRODUCER_ID)!!,
+            routingKey = record.get(Tables.MESSAGES.ROUTING_KEY)!!,
+            message = record.get(Tables.MESSAGES.MESSAGE)!!,
+            headers = record.get(Tables.MESSAGES.HEADERS)!!,
+            status = record.get(Tables.MESSAGES.STATUS)!!.toDomainMessageStatus(),
+            lastDelivered = record.get(Tables.MESSAGES.LAST_DELIVERED).utc(),
+            deliveredTimes = record.get(Tables.MESSAGES.DELIVERED_TIMES)!!,
+            originMessageId = record.get(Tables.MESSAGES.ORIGIN_MESSAGE_ID),
+        )
+
+    private fun toMessageLog(record: org.jooq.Record): MessageLog =
+        MessageLog(
+            messageId = record.get(Tables.MESSAGE_LOG.MESSAGE_ID)!!,
+            timestamp = record.get(Tables.MESSAGE_LOG.TIMESTAMP)!!.utc()!!,
+            channelId = record.get(Tables.MESSAGE_LOG.CHANNEL_ID)!!,
+            producerId = record.get(Tables.MESSAGE_LOG.PRODUCER_ID)!!,
+            routingKey = record.get(Tables.MESSAGE_LOG.ROUTING_KEY)!!,
+            message = record.get(Tables.MESSAGE_LOG.MESSAGE)!!,
+            headers = record.get(Tables.MESSAGE_LOG.HEADERS)!!,
+            processed = record.get(Tables.MESSAGE_LOG.PROCESSED)!!,
+            originMessageId = record.get(Tables.MESSAGE_LOG.ORIGIN_MESSAGE_ID),
+        )
+
+    private fun MessageStatusType.toDomainMessageStatus(): MessageStatus = MessageStatus.valueOf(name)
+
+    private fun OffsetDateTime?.utc(): OffsetDateTime? = this?.withOffsetSameInstant(ZoneOffset.UTC)
 }
