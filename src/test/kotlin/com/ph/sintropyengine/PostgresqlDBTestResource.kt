@@ -24,6 +24,8 @@ private val container: PostgreSQLContainer<*> =
                 "-c",
                 "wal_level=logical",
                 "-c",
+                "output_plugin_libraries=pgoutput,test_decoding,wal2json",
+                "-c",
                 "max_wal_senders=15",
                 "-c",
                 "max_replication_slots=15",
