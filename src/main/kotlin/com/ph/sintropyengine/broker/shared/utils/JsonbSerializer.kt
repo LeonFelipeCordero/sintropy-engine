@@ -1,24 +1,24 @@
 package com.ph.sintropyengine.broker.shared.utils
 
-import com.fasterxml.jackson.core.JsonGenerator
-import com.fasterxml.jackson.core.JsonParser
-import com.fasterxml.jackson.databind.DeserializationContext
-import com.fasterxml.jackson.databind.JsonDeserializer
-import com.fasterxml.jackson.databind.JsonSerializer
-import com.fasterxml.jackson.databind.SerializerProvider
 import org.jooq.JSONB
+import tools.jackson.core.JsonGenerator
+import tools.jackson.core.JsonParser
+import tools.jackson.databind.DeserializationContext
+import tools.jackson.databind.SerializationContext
+import tools.jackson.databind.ValueDeserializer
+import tools.jackson.databind.ValueSerializer
 
-class JsonbSerializer : JsonSerializer<JSONB>() {
+class JsonbSerializer : ValueSerializer<JSONB>() {
     override fun serialize(
         value: JSONB,
         gen: JsonGenerator,
-        serializers: SerializerProvider,
+        context: SerializationContext,
     ) {
         gen.writeString(value.data())
     }
 }
 
-class JsonbDeserializer : JsonDeserializer<JSONB>() {
+class JsonbDeserializer : ValueDeserializer<JSONB>() {
     override fun deserialize(
         p: JsonParser,
         ctxt: DeserializationContext,

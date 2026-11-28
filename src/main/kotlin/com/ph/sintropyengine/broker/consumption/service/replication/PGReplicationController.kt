@@ -1,6 +1,5 @@
 package com.ph.sintropyengine.broker.consumption.service.replication
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.ph.sintropyengine.broker.channel.model.ChannelType
 import com.ph.sintropyengine.broker.channel.service.ChannelService
 import com.ph.sintropyengine.broker.consumption.api.response.toResponse
@@ -21,6 +20,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import tools.jackson.databind.ObjectMapper
 
 private val logger = KotlinLogging.logger {}
 

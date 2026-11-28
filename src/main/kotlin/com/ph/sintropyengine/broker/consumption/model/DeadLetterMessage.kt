@@ -1,10 +1,10 @@
 package com.ph.sintropyengine.broker.consumption.model
 
-import com.fasterxml.jackson.databind.annotation.JsonDeserialize
-import com.fasterxml.jackson.databind.annotation.JsonSerialize
 import com.ph.sintropyengine.broker.shared.utils.JsonbDeserializer
 import com.ph.sintropyengine.broker.shared.utils.JsonbSerializer
 import org.jooq.JSONB
+import tools.jackson.databind.annotation.JsonDeserialize
+import tools.jackson.databind.annotation.JsonSerialize
 import java.time.OffsetDateTime
 import java.util.UUID
 

@@ -1,9 +1,9 @@
 plugins {
-    kotlin("jvm") version "2.2.20"
-    kotlin("plugin.allopen") version "2.2.20"
+    kotlin("jvm") version "2.4.20"
+    kotlin("plugin.allopen") version "2.4.20"
     id("io.quarkus")
-    id("org.jooq.jooq-codegen-gradle") version "3.19.26"
-    id("org.flywaydb.flyway") version "11.15.0"
+    id("org.jooq.jooq-codegen-gradle") version "3.21.10"
+    id("org.flywaydb.flyway") version "13.12.2"
 }
 
 repositories {
@@ -11,18 +11,16 @@ repositories {
     mavenLocal()
 }
 
-val quarkusPlatformGroupId: String by project
-val quarkusPlatformArtifactId: String by project
-val quarkusPlatformVersion: String by project
+val quarkusPlatformGroupId = providers.gradleProperty("quarkusPlatformGroupId").get()
+val quarkusPlatformArtifactId = providers.gradleProperty("quarkusPlatformArtifactId").get()
+val quarkusPlatformVersion = providers.gradleProperty("quarkusPlatformVersion").get()
 
-val coroutinesVersion = "1.10.2"
-val testcontainersVersion = "2.0.5"
 dependencies {
     implementation(enforcedPlatform("$quarkusPlatformGroupId:$quarkusPlatformArtifactId:$quarkusPlatformVersion"))
     implementation("io.quarkus:quarkus-config-yaml")
     implementation("io.quarkus:quarkus-opentelemetry")
     implementation("io.opentelemetry:opentelemetry-exporter-sender-okhttp")
-    implementation("io.quarkiverse.micrometer.registry:quarkus-micrometer-registry-otlp:3.4.1")
+    implementation("io.quarkiverse.micrometer.registry:quarkus-micrometer-registry-otlp:3.8.0")
     implementation("io.quarkus:quarkus-kotlin")
     implementation("io.quarkus:quarkus-logging-json")
     implementation("io.quarkus:quarkus-vertx")
@@ -33,31 +31,31 @@ dependencies {
     implementation("io.quarkus:quarkus-smallrye-openapi")
     implementation("io.quarkus:quarkus-scheduler")
 
-    implementation("io.smallrye.reactive:mutiny-kotlin:3.2.0")
+    implementation("io.smallrye.reactive:mutiny-kotlin")
 
     implementation("io.quarkus:quarkus-jdbc-postgresql")
     implementation("io.quarkus:quarkus-flyway")
-    implementation("org.flywaydb:flyway-database-postgresql:12.6.1")
-    implementation("org.postgresql:postgresql:42.7.11")
-    jooqCodegen("org.postgresql:postgresql:42.7.11")
-    implementation("io.quarkiverse.jooq:quarkus-jooq:2.1.0")
+    implementation("org.flywaydb:flyway-database-postgresql")
+    implementation("org.postgresql:postgresql")
+    jooqCodegen("org.postgresql:postgresql:42.7.14")
+    implementation("io.quarkiverse.jooq:quarkus-jooq:2.2.0")
+    implementation("org.jooq:jooq:3.21.10")
 
-    implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.20.0")
-    implementation("io.github.oshai:kotlin-logging-jvm:7.0.3")
+    implementation("io.github.oshai:kotlin-logging-jvm:8.0.7")
     implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8")
-    implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.19.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:$coroutinesVersion")
+    implementation("tools.jackson.module:jackson-module-kotlin")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core")
 
-    testImplementation("io.mockk:mockk:1.14.6")
-    testImplementation("org.testcontainers:testcontainers:$testcontainersVersion")
-    testImplementation("org.testcontainers:testcontainers-postgresql:$testcontainersVersion")
-    testImplementation("org.testcontainers:testcontainers-junit-jupiter:$testcontainersVersion")
-    testImplementation("io.quarkus:quarkus-junit5")
+    testImplementation("io.mockk:mockk:1.14.12")
+    testImplementation("org.testcontainers:testcontainers")
+    testImplementation("org.testcontainers:testcontainers-postgresql")
+    testImplementation("org.testcontainers:testcontainers-junit-jupiter")
+    testImplementation("io.quarkus:quarkus-junit")
     testImplementation("io.rest-assured:rest-assured")
     testImplementation("io.rest-assured:kotlin-extensions")
     testImplementation("org.assertj:assertj-guava:3.27.7")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:$coroutinesVersion")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test")
 }
 
 group = "com.ph"
@@ -122,7 +120,7 @@ tasks.named("compileKotlin") {
 buildscript {
     repositories { mavenCentral() }
     dependencies {
-        classpath("org.flywaydb:flyway-database-postgresql:11.15.0")
+        classpath("org.flywaydb:flyway-database-postgresql:13.12.2")
     }
 }
 flyway {

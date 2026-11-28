@@ -1,8 +1,8 @@
 package com.ph.sintropyengine
 
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager
-import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.images.builder.ImageFromDockerfile
+import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.utility.DockerImageName
 import java.io.File
 
@@ -10,7 +10,7 @@ private val customerImage: ImageFromDockerfile =
     ImageFromDockerfile("development-postgres")
         .withDockerfile(File("development/postgres18-wal2json/Dockerfile").toPath())
 
-private val container: PostgreSQLContainer<*> =
+private val container: PostgreSQLContainer =
     PostgreSQLContainer(
         DockerImageName
             .parse(customerImage.get())
@@ -23,6 +23,8 @@ private val container: PostgreSQLContainer<*> =
                 *it.cmd,
                 "-c",
                 "wal_level=logical",
+                "-c",
+                "output_plugin_libraries=wal2json",
                 "-c",
                 "max_wal_senders=15",
                 "-c",

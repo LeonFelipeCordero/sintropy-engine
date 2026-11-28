@@ -1,6 +1,5 @@
 package com.ph.sintropyengine.broker.consumption
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.ph.sintropyengine.Fixtures
 import com.ph.sintropyengine.IntegrationTestBase
 import com.ph.sintropyengine.TestWithFullReplicationProfile
@@ -11,16 +10,21 @@ import com.ph.sintropyengine.broker.consumption.api.response.toResponse
 import com.ph.sintropyengine.broker.consumption.model.Message
 import com.ph.sintropyengine.broker.consumption.service.ConnectionRouter
 import com.ph.sintropyengine.broker.shared.utils.Patterns.routing
+import io.quarkus.test.common.http.TestHTTPResource
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.TestProfile
 import io.quarkus.websockets.next.BasicWebSocketConnector
 import jakarta.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.assertj.core.api.Assertions
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import tools.jackson.databind.ObjectMapper
 import java.net.URI
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -37,6 +41,9 @@ class ConsumerStreamingTest : IntegrationTestBase() {
     @Inject
     private lateinit var objectMapper: ObjectMapper
 
+    @TestHTTPResource
+    private lateinit var httpUri: URI
+
     private lateinit var channel: Channel
     private lateinit var streamingUri: URI
 
@@ -45,7 +52,7 @@ class ConsumerStreamingTest : IntegrationTestBase() {
         clean()
 
         channel = createChannel(channelType = ChannelType.STREAM)
-        streamingUri = URI.create("ws://localhost:8081/ws/streaming/${channel.name}/${Fixtures.DEFAULT_ROUTING_KEY}")
+        streamingUri = URI.create("ws://${httpUri.rawAuthority}/ws/streaming/${channel.name}/${Fixtures.DEFAULT_ROUTING_KEY}")
     }
 
     @Test
@@ -70,28 +77,26 @@ class ConsumerStreamingTest : IntegrationTestBase() {
     @Test
     fun `should close connection and remove connection from the connection router`() =
         runTest {
-            val latch = CountDownLatch(1)
-            val closeLatch = CountDownLatch(1)
-
             val connection =
                 basicWebSocketConnector
                     .baseUri(streamingUri)
                     .executionModel(BasicWebSocketConnector.ExecutionModel.NON_BLOCKING)
-                    .onTextMessage { _, _ ->
-                        latch.countDown()
-                    }.onClose { _, _ ->
-                        closeLatch.countDown()
-                    }.connectAndAwait()
+                    .onTextMessage { _, _ -> }
+                    .connectAndAwait()
 
-            latch.await(1, TimeUnit.SECONDS)
-
+            waitForConnectionCount(1)
             connection.closeAndAwait()
-            closeLatch.await(1, TimeUnit.SECONDS)
-
-            val connections = connectionRouter.getByRoutingKey(channel.routing(Fixtures.DEFAULT_ROUTING_KEY))
-
-            Assertions.assertThat(connections).hasSize(0)
+            waitForConnectionCount(0)
         }
+
+    private suspend fun waitForConnectionCount(expected: Int) {
+        val routing = channel.routing(Fixtures.DEFAULT_ROUTING_KEY)
+        withContext(Dispatchers.Default) {
+            withTimeout(5_000) {
+                while (connectionRouter.getByRoutingKey(routing).size != expected) delay(10)
+            }
+        }
+    }
 
     @Test
     fun `should receive notifications on every message`() =

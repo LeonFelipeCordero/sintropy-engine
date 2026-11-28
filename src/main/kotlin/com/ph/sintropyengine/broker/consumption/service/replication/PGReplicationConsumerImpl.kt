@@ -1,10 +1,9 @@
 package com.ph.sintropyengine.broker.consumption.service.replication
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.ph.sintropyengine.broker.consumption.model.Message
 import com.ph.sintropyengine.broker.consumption.model.MessageStatus
-import com.ph.sintropyengine.broker.shared.configuration.CustomObjectMapper
 import com.ph.sintropyengine.broker.shared.configuration.DatabaseProperties
+import com.ph.sintropyengine.broker.shared.configuration.createObjectMapper
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -14,6 +13,7 @@ import org.jooq.JSONB
 import org.postgresql.PGConnection
 import org.postgresql.PGProperty
 import org.postgresql.replication.PGReplicationStream
+import tools.jackson.databind.ObjectMapper
 import java.nio.charset.StandardCharsets
 import java.sql.Connection
 import java.sql.DriverManager
@@ -34,7 +34,7 @@ class PGReplicationConsumerImpl private constructor(
 
     constructor(databaseProperties: DatabaseProperties) : this(
         Channel<Message>(),
-        CustomObjectMapper(),
+        createObjectMapper(),
         databaseProperties,
     ) {
         this.connectionAndReplication = preparePGStream()
@@ -65,19 +65,21 @@ class PGReplicationConsumerImpl private constructor(
                     val changes = root["change"]
 
                     if (changes == null || !changes.isArray || changes.isEmpty) {
-                        logger.debug { "Received change list ${changes.toPrettyString()}" }
+                        logger.debug { "Received change list ${changes?.toPrettyString()}" }
                         continue
                     }
 
                     for (change in changes) {
-                        val kind = change["kind"]?.asText()
+                        val kind = change["kind"]?.asString("")
                         if (kind != "insert") {
                             logger.debug { "Received a non insert event $kind" }
                             continue
                         }
 
-                        val columnNames = change["columnnames"]?.map { it.asText() } ?: continue
-                        val columnValues = change["columnvalues"]?.map { it.asText() } ?: continue
+                        val columnNames = change["columnnames"]?.values()?.map { it.asString("").orEmpty() } ?: continue
+                        val columnValues = change["columnvalues"]?.values()?.map {
+                            if (it.isNull) "null" else it.asString("").orEmpty()
+                        } ?: continue
 
                         val record = columnNames.zip(columnValues).toMap()
 

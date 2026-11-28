@@ -1,6 +1,5 @@
 package com.ph.sintropyengine.broker.iac.service
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.ph.sintropyengine.broker.channel.model.ChannelType
 import com.ph.sintropyengine.broker.channel.model.ConsumptionType
 import com.ph.sintropyengine.broker.channel.service.ChannelLinkService
@@ -17,6 +16,7 @@ import io.quarkus.runtime.Startup
 import jakarta.annotation.PostConstruct
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.transaction.Transactional
+import tools.jackson.databind.ObjectMapper
 import java.io.File
 import java.security.MessageDigest
 

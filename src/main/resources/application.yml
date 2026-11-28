@@ -39,8 +39,8 @@ quarkus:
         - service.version=${quarkus.application.version}
     logs:
       enabled: true
-    instrument:
-      jdbc: true
+    metrics:
+      enabled: false
     exporter:
       otlp:
         endpoint: http://localhost:4317
