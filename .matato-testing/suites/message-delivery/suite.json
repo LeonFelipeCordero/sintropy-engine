@@ -1,0 +1,800 @@
+{
+  "version": 5,
+  "kind": "http",
+  "id": "message-delivery",
+  "base_url": "http://localhost:8080",
+  "scenarios": [
+    {
+      "id": "standard.delivery",
+      "description": "Verify that STANDARD delivery continues while earlier messages remain unacknowledged, preserves payloads and headers, and returns no messages after acknowledgment.",
+      "steps": [
+        {
+          "id": "require-producer",
+          "description": "Require the existing dedicated test producer before publishing.",
+          "method": "GET",
+          "path": "/producers/matato-test-producer",
+          "status": 200,
+          "precondition": true,
+          "json": {
+            "/name": "matato-test-producer"
+          }
+        },
+        {
+          "id": "require-channel",
+          "description": "Require the expected test channel and channel type before publishing.",
+          "method": "GET",
+          "path": "/channels/matato-standard",
+          "status": 200,
+          "precondition": true,
+          "json": {
+            "/name": "matato-standard",
+            "/channelType": "QUEUE",
+            "/consumptionType": "STANDARD"
+          }
+        },
+        {
+          "id": "require-empty",
+          "description": "Poll for available messages and block unless the result is empty; this poll can change existing messages to IN_FLIGHT.",
+          "method": "POST",
+          "path": "/queues/poll",
+          "status": 200,
+          "body": {
+            "channelName": "matato-standard",
+            "routingKey": "test",
+            "pollingCount": 3
+          },
+          "json": {
+            "": []
+          },
+          "precondition": true
+        },
+        {
+          "id": "publish-1",
+          "description": "Publish message 1, verify its content and READY status, and capture its ID.",
+          "method": "POST",
+          "path": "/producers/messages",
+          "status": 201,
+          "body": {
+            "channelName": "matato-standard",
+            "producerName": "matato-test-producer",
+            "routingKey": "test",
+            "message": "{\"sequence\": 1}",
+            "headers": "{\"source\": \"matato\"}"
+          },
+          "json": {
+            "/channelName": "matato-standard",
+            "/producerName": "matato-test-producer",
+            "/routingKey": "test",
+            "/message": "{\"sequence\": 1}",
+            "/headers": "{\"source\": \"matato\"}",
+            "/status": "READY"
+          },
+          "capture": {
+            "name": "published-1",
+            "pointer": "/messageId"
+          }
+        },
+        {
+          "id": "consume-1",
+          "description": "Poll for message 1, verify its payload, headers, routing, and first IN_FLIGHT delivery, and capture its ID.",
+          "method": "POST",
+          "path": "/queues/poll",
+          "status": 200,
+          "body": {
+            "channelName": "matato-standard",
+            "routingKey": "test",
+            "pollingCount": 1
+          },
+          "json": {
+            "/0/channelName": "matato-standard",
+            "/0/producerName": "matato-test-producer",
+            "/0/routingKey": "test",
+            "/0/status": "IN_FLIGHT",
+            "/0/deliveredTimes": 1,
+            "/0/message": "{\"sequence\": 1}",
+            "/0/headers": "{\"source\": \"matato\"}"
+          },
+          "capture": {
+            "name": "received-1",
+            "pointer": "/0/messageId"
+          }
+        },
+        {
+          "id": "publish-2",
+          "description": "Publish message 2, verify its content and READY status, and capture its ID.",
+          "method": "POST",
+          "path": "/producers/messages",
+          "status": 201,
+          "body": {
+            "channelName": "matato-standard",
+            "producerName": "matato-test-producer",
+            "routingKey": "test",
+            "message": "{\"sequence\": 2}",
+            "headers": "{\"source\": \"matato\"}"
+          },
+          "json": {
+            "/channelName": "matato-standard",
+            "/producerName": "matato-test-producer",
+            "/routingKey": "test",
+            "/message": "{\"sequence\": 2}",
+            "/headers": "{\"source\": \"matato\"}",
+            "/status": "READY"
+          },
+          "capture": {
+            "name": "published-2",
+            "pointer": "/messageId"
+          }
+        },
+        {
+          "id": "consume-2",
+          "description": "Poll for message 2, verify its payload, headers, routing, and first IN_FLIGHT delivery, and capture its ID.",
+          "method": "POST",
+          "path": "/queues/poll",
+          "status": 200,
+          "body": {
+            "channelName": "matato-standard",
+            "routingKey": "test",
+            "pollingCount": 1
+          },
+          "json": {
+            "/0/channelName": "matato-standard",
+            "/0/producerName": "matato-test-producer",
+            "/0/routingKey": "test",
+            "/0/status": "IN_FLIGHT",
+            "/0/deliveredTimes": 1,
+            "/0/message": "{\"sequence\": 2}",
+            "/0/headers": "{\"source\": \"matato\"}"
+          },
+          "capture": {
+            "name": "received-2",
+            "pointer": "/0/messageId"
+          }
+        },
+        {
+          "id": "publish-3",
+          "description": "Publish message 3, verify its content and READY status, and capture its ID.",
+          "method": "POST",
+          "path": "/producers/messages",
+          "status": 201,
+          "body": {
+            "channelName": "matato-standard",
+            "producerName": "matato-test-producer",
+            "routingKey": "test",
+            "message": "{\"sequence\": 3}",
+            "headers": "{\"source\": \"matato\"}"
+          },
+          "json": {
+            "/channelName": "matato-standard",
+            "/producerName": "matato-test-producer",
+            "/routingKey": "test",
+            "/message": "{\"sequence\": 3}",
+            "/headers": "{\"source\": \"matato\"}",
+            "/status": "READY"
+          },
+          "capture": {
+            "name": "published-3",
+            "pointer": "/messageId"
+          }
+        },
+        {
+          "id": "consume-3",
+          "description": "Poll for message 3, verify its payload, headers, routing, and first IN_FLIGHT delivery, and capture its ID.",
+          "method": "POST",
+          "path": "/queues/poll",
+          "status": 200,
+          "body": {
+            "channelName": "matato-standard",
+            "routingKey": "test",
+            "pollingCount": 1
+          },
+          "json": {
+            "/0/channelName": "matato-standard",
+            "/0/producerName": "matato-test-producer",
+            "/0/routingKey": "test",
+            "/0/status": "IN_FLIGHT",
+            "/0/deliveredTimes": 1,
+            "/0/message": "{\"sequence\": 3}",
+            "/0/headers": "{\"source\": \"matato\"}"
+          },
+          "capture": {
+            "name": "received-3",
+            "pointer": "/0/messageId"
+          }
+        },
+        {
+          "id": "in-flight-unavailable",
+          "description": "Verify that polling returns no messages while all three deliveries remain in flight.",
+          "method": "POST",
+          "path": "/queues/poll",
+          "status": 200,
+          "body": {
+            "channelName": "matato-standard",
+            "routingKey": "test",
+            "pollingCount": 3
+          },
+          "json": {
+            "": []
+          }
+        },
+        {
+          "id": "acknowledge-1",
+          "description": "Acknowledge the captured delivery ID for message 1 and require HTTP 204.",
+          "method": "DELETE",
+          "path": "/queues/messages/{received-1}",
+          "status": 204
+        },
+        {
+          "id": "acknowledge-2",
+          "description": "Acknowledge the captured delivery ID for message 2 and require HTTP 204.",
+          "method": "DELETE",
+          "path": "/queues/messages/{received-2}",
+          "status": 204
+        },
+        {
+          "id": "acknowledge-3",
+          "description": "Acknowledge the captured delivery ID for message 3 and require HTTP 204.",
+          "method": "DELETE",
+          "path": "/queues/messages/{received-3}",
+          "status": 204
+        },
+        {
+          "id": "acknowledged-unavailable",
+          "description": "Verify that polling returns no messages after all three acknowledgments.",
+          "method": "POST",
+          "path": "/queues/poll",
+          "status": 200,
+          "body": {
+            "channelName": "matato-standard",
+            "routingKey": "test",
+            "pollingCount": 3
+          },
+          "json": {
+            "": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "fifo.ordered-delivery",
+      "description": "Verify that FIFO delivers three messages in publication order and blocks polling until each in-flight message is acknowledged.",
+      "steps": [
+        {
+          "id": "require-producer",
+          "description": "Require the existing dedicated test producer before publishing.",
+          "method": "GET",
+          "path": "/producers/matato-test-producer",
+          "status": 200,
+          "precondition": true,
+          "json": {
+            "/name": "matato-test-producer"
+          }
+        },
+        {
+          "id": "require-channel",
+          "description": "Require the expected test channel and channel type before publishing.",
+          "method": "GET",
+          "path": "/channels/matato-fifo",
+          "status": 200,
+          "precondition": true,
+          "json": {
+            "/name": "matato-fifo",
+            "/channelType": "QUEUE",
+            "/consumptionType": "FIFO"
+          }
+        },
+        {
+          "id": "require-empty",
+          "description": "Poll for available messages and block unless the result is empty; this poll can change existing messages to IN_FLIGHT.",
+          "method": "POST",
+          "path": "/queues/poll",
+          "status": 200,
+          "body": {
+            "channelName": "matato-fifo",
+            "routingKey": "test",
+            "pollingCount": 3
+          },
+          "json": {
+            "": []
+          },
+          "precondition": true
+        },
+        {
+          "id": "publish-1",
+          "description": "Publish message 1, verify its content and READY status, and capture its ID.",
+          "method": "POST",
+          "path": "/producers/messages",
+          "status": 201,
+          "body": {
+            "channelName": "matato-fifo",
+            "producerName": "matato-test-producer",
+            "routingKey": "test",
+            "message": "{\"sequence\": 1}",
+            "headers": "{\"source\": \"matato\"}"
+          },
+          "json": {
+            "/channelName": "matato-fifo",
+            "/producerName": "matato-test-producer",
+            "/routingKey": "test",
+            "/message": "{\"sequence\": 1}",
+            "/headers": "{\"source\": \"matato\"}",
+            "/status": "READY"
+          },
+          "capture": {
+            "name": "published-1",
+            "pointer": "/messageId"
+          }
+        },
+        {
+          "id": "publish-2",
+          "description": "Publish message 2, verify its content and READY status, and capture its ID.",
+          "method": "POST",
+          "path": "/producers/messages",
+          "status": 201,
+          "body": {
+            "channelName": "matato-fifo",
+            "producerName": "matato-test-producer",
+            "routingKey": "test",
+            "message": "{\"sequence\": 2}",
+            "headers": "{\"source\": \"matato\"}"
+          },
+          "json": {
+            "/channelName": "matato-fifo",
+            "/producerName": "matato-test-producer",
+            "/routingKey": "test",
+            "/message": "{\"sequence\": 2}",
+            "/headers": "{\"source\": \"matato\"}",
+            "/status": "READY"
+          },
+          "capture": {
+            "name": "published-2",
+            "pointer": "/messageId"
+          }
+        },
+        {
+          "id": "publish-3",
+          "description": "Publish message 3, verify its content and READY status, and capture its ID.",
+          "method": "POST",
+          "path": "/producers/messages",
+          "status": 201,
+          "body": {
+            "channelName": "matato-fifo",
+            "producerName": "matato-test-producer",
+            "routingKey": "test",
+            "message": "{\"sequence\": 3}",
+            "headers": "{\"source\": \"matato\"}"
+          },
+          "json": {
+            "/channelName": "matato-fifo",
+            "/producerName": "matato-test-producer",
+            "/routingKey": "test",
+            "/message": "{\"sequence\": 3}",
+            "/headers": "{\"source\": \"matato\"}",
+            "/status": "READY"
+          },
+          "capture": {
+            "name": "published-3",
+            "pointer": "/messageId"
+          }
+        },
+        {
+          "id": "consume-1",
+          "description": "Poll for message 1, verify its payload, headers, routing, and first IN_FLIGHT delivery, and capture its ID.",
+          "method": "POST",
+          "path": "/queues/poll",
+          "status": 200,
+          "body": {
+            "channelName": "matato-fifo",
+            "routingKey": "test",
+            "pollingCount": 1
+          },
+          "json": {
+            "/0/channelName": "matato-fifo",
+            "/0/producerName": "matato-test-producer",
+            "/0/routingKey": "test",
+            "/0/status": "IN_FLIGHT",
+            "/0/deliveredTimes": 1,
+            "/0/message": "{\"sequence\": 1}",
+            "/0/headers": "{\"source\": \"matato\"}"
+          },
+          "capture": {
+            "name": "received-1",
+            "pointer": "/0/messageId"
+          }
+        },
+        {
+          "id": "blocked-before-ack-1",
+          "description": "Verify that polling returns no messages before acknowledging message 1.",
+          "method": "POST",
+          "path": "/queues/poll",
+          "status": 200,
+          "body": {
+            "channelName": "matato-fifo",
+            "routingKey": "test",
+            "pollingCount": 3
+          },
+          "json": {
+            "": []
+          }
+        },
+        {
+          "id": "acknowledge-1",
+          "description": "Acknowledge the captured delivery ID for message 1 and require HTTP 204.",
+          "method": "DELETE",
+          "path": "/queues/messages/{received-1}",
+          "status": 204
+        },
+        {
+          "id": "consume-2",
+          "description": "Poll for message 2, verify its payload, headers, routing, and first IN_FLIGHT delivery, and capture its ID.",
+          "method": "POST",
+          "path": "/queues/poll",
+          "status": 200,
+          "body": {
+            "channelName": "matato-fifo",
+            "routingKey": "test",
+            "pollingCount": 1
+          },
+          "json": {
+            "/0/channelName": "matato-fifo",
+            "/0/producerName": "matato-test-producer",
+            "/0/routingKey": "test",
+            "/0/status": "IN_FLIGHT",
+            "/0/deliveredTimes": 1,
+            "/0/message": "{\"sequence\": 2}",
+            "/0/headers": "{\"source\": \"matato\"}"
+          },
+          "capture": {
+            "name": "received-2",
+            "pointer": "/0/messageId"
+          }
+        },
+        {
+          "id": "blocked-before-ack-2",
+          "description": "Verify that polling returns no messages before acknowledging message 2.",
+          "method": "POST",
+          "path": "/queues/poll",
+          "status": 200,
+          "body": {
+            "channelName": "matato-fifo",
+            "routingKey": "test",
+            "pollingCount": 3
+          },
+          "json": {
+            "": []
+          }
+        },
+        {
+          "id": "acknowledge-2",
+          "description": "Acknowledge the captured delivery ID for message 2 and require HTTP 204.",
+          "method": "DELETE",
+          "path": "/queues/messages/{received-2}",
+          "status": 204
+        },
+        {
+          "id": "consume-3",
+          "description": "Poll for message 3, verify its payload, headers, routing, and first IN_FLIGHT delivery, and capture its ID.",
+          "method": "POST",
+          "path": "/queues/poll",
+          "status": 200,
+          "body": {
+            "channelName": "matato-fifo",
+            "routingKey": "test",
+            "pollingCount": 1
+          },
+          "json": {
+            "/0/channelName": "matato-fifo",
+            "/0/producerName": "matato-test-producer",
+            "/0/routingKey": "test",
+            "/0/status": "IN_FLIGHT",
+            "/0/deliveredTimes": 1,
+            "/0/message": "{\"sequence\": 3}",
+            "/0/headers": "{\"source\": \"matato\"}"
+          },
+          "capture": {
+            "name": "received-3",
+            "pointer": "/0/messageId"
+          }
+        },
+        {
+          "id": "blocked-before-ack-3",
+          "description": "Verify that polling returns no messages before acknowledging message 3.",
+          "method": "POST",
+          "path": "/queues/poll",
+          "status": 200,
+          "body": {
+            "channelName": "matato-fifo",
+            "routingKey": "test",
+            "pollingCount": 3
+          },
+          "json": {
+            "": []
+          }
+        },
+        {
+          "id": "acknowledge-3",
+          "description": "Acknowledge the captured delivery ID for message 3 and require HTTP 204.",
+          "method": "DELETE",
+          "path": "/queues/messages/{received-3}",
+          "status": 204
+        },
+        {
+          "id": "acknowledged-unavailable",
+          "description": "Verify that polling returns no messages after all three acknowledgments.",
+          "method": "POST",
+          "path": "/queues/poll",
+          "status": 200,
+          "body": {
+            "channelName": "matato-fifo",
+            "routingKey": "test",
+            "pollingCount": 3
+          },
+          "json": {
+            "": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "stream.fanout-delivery",
+      "description": "Verify that two connected WebSocket subscribers each receive three published messages with matching IDs, payloads, headers, and routing.",
+      "steps": [
+        {
+          "id": "require-producer",
+          "description": "Require the existing dedicated test producer before publishing.",
+          "method": "GET",
+          "path": "/producers/matato-test-producer",
+          "status": 200,
+          "precondition": true,
+          "json": {
+            "/name": "matato-test-producer"
+          }
+        },
+        {
+          "id": "require-channel",
+          "description": "Require the expected test channel and channel type before publishing.",
+          "method": "GET",
+          "path": "/channels/matato-stream",
+          "status": 200,
+          "precondition": true,
+          "json": {
+            "/name": "matato-stream",
+            "/channelType": "STREAM"
+          }
+        },
+        {
+          "id": "open-subscriber-a",
+          "description": "Connect subscriber-a to the test routing key before publishing.",
+          "connection": "subscriber-a",
+          "websocket": {
+            "action": "connect",
+            "url": "ws://localhost:8080/ws/streaming/matato-stream/test"
+          }
+        },
+        {
+          "id": "open-subscriber-b",
+          "description": "Connect subscriber-b to the test routing key before publishing.",
+          "connection": "subscriber-b",
+          "websocket": {
+            "action": "connect",
+            "url": "ws://localhost:8080/ws/streaming/matato-stream/test"
+          }
+        },
+        {
+          "id": "publish-1",
+          "description": "Publish message 1, verify its content and READY status, and capture its ID.",
+          "method": "POST",
+          "path": "/producers/messages",
+          "status": 201,
+          "body": {
+            "channelName": "matato-stream",
+            "producerName": "matato-test-producer",
+            "routingKey": "test",
+            "message": "{\"sequence\": 1}",
+            "headers": "{\"source\": \"matato\"}"
+          },
+          "json": {
+            "/channelName": "matato-stream",
+            "/producerName": "matato-test-producer",
+            "/routingKey": "test",
+            "/message": "{\"sequence\": 1}",
+            "/headers": "{\"source\": \"matato\"}",
+            "/status": "READY"
+          },
+          "capture": {
+            "name": "published-1",
+            "pointer": "/messageId"
+          }
+        },
+        {
+          "id": "publish-2",
+          "description": "Publish message 2, verify its content and READY status, and capture its ID.",
+          "method": "POST",
+          "path": "/producers/messages",
+          "status": 201,
+          "body": {
+            "channelName": "matato-stream",
+            "producerName": "matato-test-producer",
+            "routingKey": "test",
+            "message": "{\"sequence\": 2}",
+            "headers": "{\"source\": \"matato\"}"
+          },
+          "json": {
+            "/channelName": "matato-stream",
+            "/producerName": "matato-test-producer",
+            "/routingKey": "test",
+            "/message": "{\"sequence\": 2}",
+            "/headers": "{\"source\": \"matato\"}",
+            "/status": "READY"
+          },
+          "capture": {
+            "name": "published-2",
+            "pointer": "/messageId"
+          }
+        },
+        {
+          "id": "publish-3",
+          "description": "Publish message 3, verify its content and READY status, and capture its ID.",
+          "method": "POST",
+          "path": "/producers/messages",
+          "status": 201,
+          "body": {
+            "channelName": "matato-stream",
+            "producerName": "matato-test-producer",
+            "routingKey": "test",
+            "message": "{\"sequence\": 3}",
+            "headers": "{\"source\": \"matato\"}"
+          },
+          "json": {
+            "/channelName": "matato-stream",
+            "/producerName": "matato-test-producer",
+            "/routingKey": "test",
+            "/message": "{\"sequence\": 3}",
+            "/headers": "{\"source\": \"matato\"}",
+            "/status": "READY"
+          },
+          "capture": {
+            "name": "published-3",
+            "pointer": "/messageId"
+          }
+        },
+        {
+          "id": "receive-subscriber-a-1",
+          "description": "Wait up to 10 seconds for subscriber-a to receive message 1 with the captured publish ID and matching content and routing.",
+          "connection": "subscriber-a",
+          "timeout_ms": 10000,
+          "websocket": {
+            "action": "receive",
+            "json": {
+              "/channelName": "matato-stream",
+              "/producerName": "matato-test-producer",
+              "/routingKey": "test",
+              "/message": "{\"sequence\": 1}",
+              "/headers": "{\"source\": \"matato\"}"
+            },
+            "json_captures": {
+              "/messageId": "published-1"
+            }
+          }
+        },
+        {
+          "id": "receive-subscriber-a-2",
+          "description": "Wait up to 10 seconds for subscriber-a to receive message 2 with the captured publish ID and matching content and routing.",
+          "connection": "subscriber-a",
+          "timeout_ms": 10000,
+          "websocket": {
+            "action": "receive",
+            "json": {
+              "/channelName": "matato-stream",
+              "/producerName": "matato-test-producer",
+              "/routingKey": "test",
+              "/message": "{\"sequence\": 2}",
+              "/headers": "{\"source\": \"matato\"}"
+            },
+            "json_captures": {
+              "/messageId": "published-2"
+            }
+          }
+        },
+        {
+          "id": "receive-subscriber-a-3",
+          "description": "Wait up to 10 seconds for subscriber-a to receive message 3 with the captured publish ID and matching content and routing.",
+          "connection": "subscriber-a",
+          "timeout_ms": 10000,
+          "websocket": {
+            "action": "receive",
+            "json": {
+              "/channelName": "matato-stream",
+              "/producerName": "matato-test-producer",
+              "/routingKey": "test",
+              "/message": "{\"sequence\": 3}",
+              "/headers": "{\"source\": \"matato\"}"
+            },
+            "json_captures": {
+              "/messageId": "published-3"
+            }
+          }
+        },
+        {
+          "id": "close-subscriber-a",
+          "description": "Send a WebSocket close frame for subscriber-a.",
+          "connection": "subscriber-a",
+          "websocket": {
+            "action": "close"
+          }
+        },
+        {
+          "id": "receive-subscriber-b-1",
+          "description": "Wait up to 10 seconds for subscriber-b to receive message 1 with the captured publish ID and matching content and routing.",
+          "connection": "subscriber-b",
+          "timeout_ms": 10000,
+          "websocket": {
+            "action": "receive",
+            "json": {
+              "/channelName": "matato-stream",
+              "/producerName": "matato-test-producer",
+              "/routingKey": "test",
+              "/message": "{\"sequence\": 1}",
+              "/headers": "{\"source\": \"matato\"}"
+            },
+            "json_captures": {
+              "/messageId": "published-1"
+            }
+          }
+        },
+        {
+          "id": "receive-subscriber-b-2",
+          "description": "Wait up to 10 seconds for subscriber-b to receive message 2 with the captured publish ID and matching content and routing.",
+          "connection": "subscriber-b",
+          "timeout_ms": 10000,
+          "websocket": {
+            "action": "receive",
+            "json": {
+              "/channelName": "matato-stream",
+              "/producerName": "matato-test-producer",
+              "/routingKey": "test",
+              "/message": "{\"sequence\": 2}",
+              "/headers": "{\"source\": \"matato\"}"
+            },
+            "json_captures": {
+              "/messageId": "published-2"
+            }
+          }
+        },
+        {
+          "id": "receive-subscriber-b-3",
+          "description": "Wait up to 10 seconds for subscriber-b to receive message 3 with the captured publish ID and matching content and routing.",
+          "connection": "subscriber-b",
+          "timeout_ms": 10000,
+          "websocket": {
+            "action": "receive",
+            "json": {
+              "/channelName": "matato-stream",
+              "/producerName": "matato-test-producer",
+              "/routingKey": "test",
+              "/message": "{\"sequence\": 3}",
+              "/headers": "{\"source\": \"matato\"}"
+            },
+            "json_captures": {
+              "/messageId": "published-3"
+            }
+          }
+        },
+        {
+          "id": "close-subscriber-b",
+          "description": "Send a WebSocket close frame for subscriber-b.",
+          "connection": "subscriber-b",
+          "websocket": {
+            "action": "close"
+          }
+        }
+      ],
+      "cleanup": {
+        "id": "cleanup-database",
+        "description": "Delete all application data on the disposable dev/test target after the final scenario, including after failed checks. Require fixture setup before the next run.",
+        "method": "DELETE",
+        "path": "/admin/database",
+        "status": 204
+      }
+    }
+  ]
+}

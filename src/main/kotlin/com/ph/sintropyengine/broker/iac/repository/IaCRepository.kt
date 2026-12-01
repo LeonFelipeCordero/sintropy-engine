@@ -9,6 +9,8 @@ import org.jooq.DSLContext
 class IaCRepository(
     private var context: DSLContext,
 ) {
+    fun deleteAll() = context.deleteFrom(Tables.IAC_FILES).execute()
+
     fun findByFileName(fileName: String): IaCFile? =
         context
             .selectFrom(Tables.IAC_FILES)

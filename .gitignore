@@ -43,3 +43,7 @@ nb-configuration.xml
 **flyway-**/
 
 .kotlin/
+
+# MatatoTesting local artifacts
+.matato-testing/drafts/
+.matato-testing/results/
