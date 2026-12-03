@@ -2,9 +2,13 @@ package com.ph.sintropyengine.broker.producer.api
 
 import com.ph.sintropyengine.Fixtures
 import com.ph.sintropyengine.IntegrationTestBase
+import com.ph.sintropyengine.broker.channel.model.ConsumptionType.FIFO
+import com.ph.sintropyengine.broker.consumption.model.CircuitState
+import com.ph.sintropyengine.broker.consumption.model.MessageStatus
 import io.quarkus.test.junit.QuarkusTest
 import io.restassured.RestAssured.given
 import io.restassured.http.ContentType
+import org.assertj.core.api.Assertions.assertThat
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.hasSize
 import org.hamcrest.Matchers.notNullValue
@@ -119,6 +123,79 @@ class ProducerApiTest : IntegrationTestBase() {
             .body("channelName", equalTo(channel.name))
             .body("producerName", equalTo(producer.name))
             .body("routingKey", equalTo(channel.routingKeys.first()))
+    }
+
+    @Test
+    fun `POST messages - should route publication to DLQ when its FIFO circuit is open`() {
+        // Given: one open circuit, with closed circuits on another key and channel.
+        val (channel, producer) = createChannelWithProducer(consumptionType = FIFO)
+        val routingKey = channel.routingKeys.first()
+        val otherRoutingKey = "other"
+        channelService.addRoutingKeyByName(channel.name, otherRoutingKey)
+        val otherChannel = createFifoQueueChannel()
+        val failedMessage = publishMessage(channel, producer)
+
+        given()
+            .contentType(ContentType.JSON)
+            .`when`()
+            .post("/queues/messages/${failedMessage.messageId}/failed")
+            .then()
+            .statusCode(204)
+
+        assertThat(circuitBreakerService.getCircuitState(channel.name, routingKey)).isEqualTo(CircuitState.OPEN)
+        assertThat(circuitBreakerService.getCircuitState(channel.name, otherRoutingKey)).isEqualTo(CircuitState.CLOSED)
+        assertThat(circuitBreakerService.getCircuitState(otherChannel.name, routingKey)).isEqualTo(CircuitState.CLOSED)
+
+        // When: publishing to the open circuit.
+        val messageId =
+            given()
+                .contentType(ContentType.JSON)
+                .body(Fixtures.createMessageRequest(channel.name, producer.name, routingKey))
+                .`when`()
+                .post("/producers/messages")
+                .then()
+                .statusCode(201)
+                .body("status", equalTo("FAILED"))
+                .body("deliveredTimes", equalTo(0))
+                .extract()
+                .jsonPath()
+                .getString("messageId")
+                .let(UUID::fromString)
+
+        // Then: the new message exists only in the affected pair's DLQ.
+        assertThat(messageRepository.findById(messageId)).isNull()
+        val deadLetter = dlqRepository.findByMessageId(messageId)
+        assertThat(deadLetter).isNotNull
+        assertThat(deadLetter!!.channelId).isEqualTo(channel.channelId)
+        assertThat(deadLetter.producerId).isEqualTo(producer.producerId)
+        assertThat(deadLetter.routingKey).isEqualTo(routingKey)
+        assertThat(deadLetter.message.data()).isEqualTo(Fixtures.DEFAULT_MESSAGE)
+        assertThat(deadLetter.headers.data()).isEqualTo(Fixtures.DEFAULT_ATTRIBUTES)
+        assertThat(deadLetter.deliveredTimes).isZero()
+
+        // Other keys and channels still accept active messages.
+        listOf(channel to otherRoutingKey, otherChannel to routingKey).forEach { (target, key) ->
+            val readyMessageId =
+                given()
+                    .contentType(ContentType.JSON)
+                    .body(Fixtures.createMessageRequest(target.name, producer.name, key))
+                    .`when`()
+                    .post("/producers/messages")
+                    .then()
+                    .statusCode(201)
+                    .body("status", equalTo("READY"))
+                    .extract()
+                    .jsonPath()
+                    .getString("messageId")
+                    .let(UUID::fromString)
+
+            val activeMessage = messageRepository.findById(readyMessageId)
+            assertThat(activeMessage).isNotNull
+            assertThat(activeMessage!!.channelId).isEqualTo(target.channelId)
+            assertThat(activeMessage.routingKey).isEqualTo(key)
+            assertThat(activeMessage.status).isEqualTo(MessageStatus.READY)
+            assertThat(dlqRepository.findByMessageId(readyMessageId)).isNull()
+        }
     }
 
     @Test

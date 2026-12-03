@@ -158,7 +158,8 @@ class ChannelRepository(
                 .leftJoin(QUEUES)
                 .on(CHANNELS.CHANNEL_ID.eq(QUEUES.CHANNEL_ID))
                 .leftJoin(CHANNEL_CIRCUIT_BREAKERS)
-                .on(CHANNELS.CHANNEL_ID.eq(CHANNELS.CHANNEL_ID))
+                .on(CHANNELS.CHANNEL_ID.eq(CHANNEL_CIRCUIT_BREAKERS.CHANNEL_ID))
+                .and(ROUTING_KEYS.ROUTING_KEY.eq(CHANNEL_CIRCUIT_BREAKERS.ROUTING_KEY))
                 .where(CHANNELS.NAME.eq(name))
                 .and(ROUTING_KEYS.ROUTING_KEY.eq(routingKey))
                 .groupBy(
@@ -267,6 +268,8 @@ private fun ChannelType.toDBEnum(): com.ph.sintropyengine.jooq.generated.enums.C
     com.ph.sintropyengine.jooq.generated.enums.ChannelType
         .valueOf(this.toString())
 
-private fun com.ph.sintropyengine.jooq.generated.enums.ChannelType.toDomainEnum(): ChannelType = ChannelType.valueOf(this.toString())
+private fun com.ph.sintropyengine.jooq.generated.enums.ChannelType.toDomainEnum(): ChannelType =
+    ChannelType.valueOf(this.toString())
 
-private fun com.ph.sintropyengine.jooq.generated.enums.CircuitState.toDomainEnum(): CircuitState = CircuitState.valueOf(this.toString())
+private fun com.ph.sintropyengine.jooq.generated.enums.CircuitState.toDomainEnum(): CircuitState =
+    CircuitState.valueOf(this.toString())
